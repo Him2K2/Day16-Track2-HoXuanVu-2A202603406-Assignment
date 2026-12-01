@@ -41,17 +41,23 @@ load_cli_state() {
 }
 
 resource_state() {
-  local resource=$1 format=$2 expected=$3 result
+  local resource=$1 format=$2 expected=$3 result err
   shift 3
-  if result=$("$@" "--format=value($format)" 2>&1); then
+  err=$(mktemp)
+  if result=$("$@" "--format=value($format)" 2>"$err"); then
+    rm -f "$err"
     [[ $result == "$expected" ]] || { echo "$resource belongs to another lab run. Check LAB_NAME and the checkout." >&2; return 1; }
     printf 'present\n'
-  elif [[ $result == "ERROR: (gcloud."*".describe) NOT_FOUND:"* ||
-          $result == "ERROR: (gcloud.run.services.describe) Cannot find service [$name]" ]]; then
-    printf 'missing\n'
   else
-    printf '%s\n' "$result" >&2
-    return 1
+    result=$(cat "$err")
+    rm -f "$err"
+    if [[ $result == "ERROR: (gcloud."*".describe) NOT_FOUND:"* ||
+          $result == "ERROR: (gcloud.run.services.describe) Cannot find service [$name]" ]]; then
+      printf 'missing\n'
+    else
+      printf '%s\n' "$result" >&2
+      return 1
+    fi
   fi
 }
 
