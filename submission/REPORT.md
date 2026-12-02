@@ -18,18 +18,25 @@ Dòng xác nhận deploy:
 Deployed v1 (sha256:ae0515109894f5e32c4b0e826b238159ea12b3ed62ab32ebaeb4ccffa7c5e9a2)
 ```
 
-Service `day16-2a202603406`, revision `day16-2a202603406-00002-tvt`, URL `https://day16-2a202603406-577193206477.us-central1.run.app`.
+Service `day16-2a202603406`, revision `day16-2a202603406-00001-ns9`. `gcloud run services describe` xác nhận `Ready: True` và URL `https://day16-2a202603406-hcpuozsh5a-uc.a.run.app`.
+
+Kiểm tra trực tiếp bằng ID token:
+
+```
+/ready   {"status":"ok"}
+/version {"version":"v1","provider":"openai","model":"gpt-4o-mini"}
+```
 
 Kết quả `DAY16_SMOKE` (`./gcp/lab.sh verify`, exit 0):
 
 ```
-DAY16_SMOKE {"status":"ok","version":"v1","model":"gpt-4o-mini","provider":"openai","request_id":"3dff498bfe484d5f95a26eb8fcd652ce", ...}
+DAY16_SMOKE {"status": "ok", "version": "v1", "model": "gpt-4o-mini", "provider": "openai", "request_id": "fe9798cee8f74e5db01720682cccad7c", "reply": "Triển khai chatbot trên cloud gồm các bước sau:\n\n**AWS**:\n1. **ECR**: Lưu trữ hình ảnh (image).\n2. **ECS**: Lên lịch dịch vụ.\n3. **Fargate**: Cung cấp tài nguyên máy tính (compute).\n4. **CloudWatch**: Nhận log.\n\n**Xử lý bí mật**:\n- Cung cấp thông tin xác thực (credentials) khi container khởi động. \n- Giữ giá trị của chúng ra khỏi hình ảnh và log của ứng dụng. \n\nNếu bạn cần thêm thông tin, hãy cho tôi biết!"}
 ```
 
 ## Đối chiếu log
 
 ```
-chat_ok request_id=3dff498bfe484d5f95a26eb8fcd652ce version=v1 latency_ms=7953 tool_calls=4
+2026-12-02 03:02:40 INFO:     chat_ok request_id=fe9798cee8f74e5db01720682cccad7c version=v1 latency_ms=6515 tool_calls=4
 ```
 
 `request_id` khớp với dòng `DAY16_SMOKE`. Release là `v1`, `tool_calls=4`.
@@ -57,3 +64,5 @@ Bằng chứng hoàn tất: `cleanup_ok lab=day16-2a202603406` (exit 0).
   2. Startup probe trả 404 vì Git Bash đổi `/ready` thành đường dẫn Windows. Khắc phục bằng `MSYS_NO_PATHCONV=1`.
   3. Shim lỗi với đường dẫn `/c/...` khi bật `MSYS_NO_PATHCONV=1`. Đã sửa bằng `cygpath -w`.
   4. `resource_state` trong `gcp/lab.sh` gộp stderr của gcloud vào giá trị so sánh owner, gây lỗi "belongs to another lab run". Đã sửa để chỉ so sánh stdout.
+  5. Khi service account không tồn tại, Google Cloud trả `PERMISSION_DENIED` thay vì `NOT_FOUND`. Đã bổ sung kiểm tra danh sách account; nếu account tồn tại hoặc không thể liệt kê thì vẫn báo lỗi.
+  6. Docker không nhận build context `/c/...` khi bật `MSYS_NO_PATHCONV=1`. Đã chuyển đường dẫn build sang định dạng Windows trong Git Bash.

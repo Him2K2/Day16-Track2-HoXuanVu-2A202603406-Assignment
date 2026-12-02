@@ -30,9 +30,18 @@ elif "describe-stacks" in args:
     print("b" * 32)
 elif "describe-parameters" in args:
     print("None")
+elif "service-accounts" in args and "list" in args:
+    if mode == "account_list_denied":
+        print("ERROR: (gcloud.iam.service-accounts.list) PERMISSION_DENIED: access denied", file=sys.stderr)
+        sys.exit(1)
+    if mode == "account_denied":
+        print("day16-test-student@test-day16-project.iam.gserviceaccount.com")
 elif "describe" in args:
     if mode == "denied" and "repositories" in args:
         print("ERROR: (gcloud.artifacts.repositories.describe) PERMISSION_DENIED: access denied", file=sys.stderr)
+        sys.exit(1)
+    if mode in ("account_absent", "account_denied", "account_list_denied") and "service-accounts" in args:
+        print("ERROR: (gcloud.iam.service-accounts.describe) PERMISSION_DENIED: access denied", file=sys.stderr)
         sys.exit(1)
     if mode == "foreign" and "repositories" in args:
         print("b" * 32)
@@ -122,6 +131,15 @@ class CleanupTests(unittest.TestCase):
     def test_gcp_distinguishes_permission_denied_from_not_found(self):
         self.save_receipt("gcp")
         self.reject_cleanup(self.run_lab("gcp", "destroy", "denied"), "PERMISSION_DENIED")
+
+    def test_gcp_checks_list_when_account_describe_is_denied(self):
+        self.save_receipt("gcp")
+        result = self.run_lab("gcp", "destroy", "account_absent")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"cleanup_ok lab={LAB}", result.stdout)
+        for mode in ("account_denied", "account_list_denied"):
+            with self.subTest(mode=mode):
+                self.reject_cleanup(self.run_lab("gcp", "destroy", mode), "PERMISSION_DENIED")
 
     def test_confirmed_absence_is_success(self):
         for cloud in ("aws", "gcp"):

@@ -32,6 +32,8 @@ Dùng project của chính bạn, đã bật billing. Vai trò Owner có đủ q
 ./gcp/lab.sh logs
 ```
 
+Trên Windows với Git Bash, đặt `export MSYS_NO_PATHCONV=1` trước khi deploy để Git Bash không đổi đường dẫn startup probe `/ready`. Đảm bảo `python3` trỏ tới Python đã cài đặt và xử lý được đường dẫn Git Bash.
+
 `verify` gọi trực tiếp `/ready`, `/version` và `/chat` bằng ID token. Caller cần quyền `run.routes.invoke` để gọi service. Nếu thiếu quyền, cấp `roles/run.invoker` trên đúng service cho tài khoản của bạn.
 
 Nếu muốn gọi từng API thủ công, mở `./gcp/lab.sh proxy`, giữ terminal đó mở rồi chạy các lệnh sau ở terminal khác.

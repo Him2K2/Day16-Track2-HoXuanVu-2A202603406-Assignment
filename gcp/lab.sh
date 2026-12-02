@@ -41,7 +41,7 @@ load_cli_state() {
 }
 
 resource_state() {
-  local resource=$1 format=$2 expected=$3 result err
+  local resource=$1 format=$2 expected=$3 result err accounts
   shift 3
   err=$(mktemp)
   if result=$("$@" "--format=value($format)" 2>"$err"); then
@@ -54,6 +54,15 @@ resource_state() {
     if [[ $result == "ERROR: (gcloud."*".describe) NOT_FOUND:"* ||
           $result == "ERROR: (gcloud.run.services.describe) Cannot find service [$name]" ]]; then
       printf 'missing\n'
+    elif [[ $resource == "Service account $account" &&
+            $result == "ERROR: (gcloud.iam.service-accounts.describe) PERMISSION_DENIED:"* ]]; then
+      accounts=$(gc iam service-accounts list --filter="email=$account" --format='value(email)') || return 1
+      if [[ -z $accounts ]]; then
+        printf 'missing\n'
+      else
+        printf '%s\n' "$result" >&2
+        return 1
+      fi
     else
       printf '%s\n' "$result" >&2
       return 1
@@ -74,13 +83,16 @@ check_cli_resources() {
 }
 
 image_digest() {
-  local digest
+  local digest context="$root/app"
+  if [[ -n ${MSYSTEM:-} && ${MSYS_NO_PATHCONV:-0} == 1 ]]; then
+    context=$(cygpath -w "$context")
+  fi
   digest=$(gc artifacts docker images describe "$image:$release" \
     --format='value(image_summary.digest)' 2>/dev/null || true)
   if [[ -z $digest ]]; then
     gc auth print-access-token | docker login --username oauth2accesstoken --password-stdin "$registry" >&2 || return
     docker buildx build --platform linux/amd64 --provenance=false --push \
-      --tag "$image:$release" "$root/app" >&2 || return
+      --tag "$image:$release" "$context" >&2 || return
     digest=$(gc artifacts docker images describe "$image:$release" --format='value(image_summary.digest)') || return
   fi
   [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Could not determine image digest." >&2; exit 1; }
